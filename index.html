@@ -88,7 +88,7 @@ function call(fn) {
     run[fn].apply(run, args);
   }) : fetch(API, { method: 'POST', body: JSON.stringify({ fn: fn, args: args }) }).then(function (r) {
     if (!r.ok) throw new Error('السيرفر مش متاح');
-    return r.json();
+    return r.json().catch(function () { throw new Error('جوجل مردّش صح — جرّب تاني'); });
   }, function () { throw new Error('مفيش اتصال — راجع الإنترنت'); }).then(function (r) {
     if (r.e) throw new Error(r.e);
     return r.v;
@@ -105,7 +105,7 @@ function show(v) {
   if (v === 'scan') stats();
 }
 function reset(msg) {
-  token = ''; cur = null; busy = false;
+  token = ''; cur = null; busy = false; st = null; stAt = 0;
   try { sessionStorage.removeItem('t'); } catch (e) {}
   $('nav').hidden = $('out').hidden = true;
   $('who').textContent = $('info').textContent = $('hits').textContent = $('grid').textContent = $('cmsg').textContent = $('list').textContent = $('dmsg').textContent = '';
@@ -119,8 +119,13 @@ function enter(t, name, admin) {
   $('who').textContent = name; $('nav').hidden = $('out').hidden = false; $('pin').value = '';
   show('scan');
 }
-function stats() {
-  call('getStats').then(function (s) { $('stats').textContent = 'حضر ' + s.present + ' من ' + s.total; }, function () {});
+var st = null, stAt = 0;
+function drawStats() { $('stats').textContent = st ? 'حضر ' + st.present + ' من ' + st.total : ''; }
+function stats() { // العدّاد بيتحدّث من السيرفر كل ٣٠ ثانية بالكتير، وبيزيد محليًا مع كل تسجيل
+  drawStats();
+  if (Date.now() - stAt < 30000) return;
+  stAt = Date.now();
+  call('getStats').then(function (s) { st = s; drawStats(); }, function () { stAt = 0; });
 }
 
 $('v-login').onsubmit = function (e) {
@@ -196,6 +201,7 @@ function render(r) {
     already: ['warn', 'اتسجّل قبل كده'], not_found: ['bad', 'الكود مش موجود في الشيت'],
     dup_code: ['bad', 'الكود ده متكرر في الشيت — كلّم المسؤول']
   }[r.status];
+  if (r.status === 'ok' && st) st.present++;
   ban(m[0], m[1]); $('info').textContent = '';
   if (r.name) {
     [['الاسم', r.name], ['الموبايل', r.phone], ['رقم البطاقة', r.nid], ['النشاط', r.activity], ['الفرع', r.branch],
