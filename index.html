@@ -24,14 +24,19 @@ dt{color:var(--mut);width:104px;flex:none}dd{margin:0;font-weight:600;word-break
 .ok{background:#d1e7dd;color:#14532d}.wait{background:#e2e8f0;color:#1f4e79}.warn{background:#fff3cd;color:var(--amb)}.bad{background:#f8d7da;color:var(--red)}
 .hit{display:block;width:100%;text-align:right;background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:8px;font:inherit}
 .hit small{color:var(--mut);display:block}
-#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
-#grid figure{margin:0;background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px;text-align:center;break-inside:avoid}
-#grid img{width:100%;display:block}#grid a{font-size:14px;color:var(--g)}
+#grid{display:none}#grid figure{margin:0;break-inside:avoid}#grid img{width:100%;display:block}
+.filters{display:grid;grid-template-columns:1fr 1fr;gap:8px}.filters>*{min-width:0;width:100%}
+select{padding:11px;border:1px solid #b8c2bb;border-radius:10px;font:inherit;background:#fff;color:inherit}
+.mini{display:inline-block;padding:9px 12px;border:1px solid #b8c2bb;border-radius:10px;background:#fff;color:var(--n);font:inherit;font-size:14px;text-decoration:none;text-align:center;cursor:pointer}
+.mini.wa,.mini.go{background:var(--g);border-color:var(--g);color:#fff;font-weight:700}.mini.go{background:var(--n);border-color:var(--n)}
+.busy .mini{opacity:.5;pointer-events:none}
+.row{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px}
+.row small{display:block;color:var(--mut)}.acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center}.row small.badnum{color:var(--red)}
 .mut{color:var(--mut);font-size:14px}
-@media print{header,nav,.noprint,#grid a{display:none!important}body{background:#fff}main{max-width:none;padding:0}#grid{grid-template-columns:repeat(3,1fr)}@page{size:A4;margin:10mm}}
+@media print{header,nav,.noprint{display:none!important}body{background:#fff}main{max-width:none;padding:0}#grid.p9{display:grid;grid-template-columns:repeat(3,1fr);gap:4mm}#grid.p9 figure{border:1px dashed #bbb}#grid.p1{display:block}#grid.p1 figure{break-after:page;width:120mm;margin:20mm auto 0}#grid.p1 figure:last-child{break-after:auto}@page{size:A4;margin:10mm}}
 </style></head><body>
 <header><b>🎓 حضور حفلة التخرج<small id="who"></small></b><button id="out" hidden>خروج</button></header>
-<nav id="nav" hidden><button data-v="scan">سكان</button><button data-v="find">بحث</button><button data-v="cards">أكواد QR</button></nav>
+<nav id="nav" hidden><button data-v="scan">سكان</button><button data-v="find">بحث</button><button data-v="cards" id="navCards" hidden>التذاكر</button></nav>
 <main>
 <form class="card" id="v-login">
   <label for="ph">رقم الموبايل</label><input id="ph" type="tel" autocomplete="username" required>
@@ -48,8 +53,21 @@ dt{color:var(--mut);width:104px;flex:none}dd{margin:0;font-weight:600;word-break
 </section>
 <section id="v-find" hidden><form class="card" id="sf"><label for="q">الاسم، أو ٤ أرقام من الموبايل أو البطاقة</label>
   <input id="q" type="search"><button class="btn">بحث</button></form><div id="hits"></div></section>
-<section id="v-cards" hidden><div class="noprint"><button class="btn" id="gen">توليد / تحديث الأكواد</button>
-  <button class="btn alt" id="print" hidden>طباعة أو حفظ PDF</button><p class="mut" id="cmsg"></p></div><div id="grid"></div></section>
+<section id="v-cards" hidden><div class="noprint">
+  <button class="btn" id="gen">توليد / تحديث القائمة</button><p class="mut" id="cmsg" role="status"></p>
+  <div id="tools" hidden>
+    <div class="card filters">
+      <select id="fSent" aria-label="حالة الإرسال"><option value="">كل الحالات</option><option value="no" selected>لسه ماتبعتش</option><option value="yes">اتبعت</option><option value="bad">رقم غير صالح</option></select>
+      <select id="fBranch" aria-label="الفرع"><option value="">كل الفروع</option></select>
+      <select id="fAct" aria-label="النشاط"><option value="">كل الأنشطة</option></select>
+      <input id="fText" type="search" placeholder="اسم" aria-label="بحث بالاسم">
+    </div>
+    <div class="card"><b>تحميل اللي ظاهر</b><div class="filters">
+      <button class="mini" id="dZip">ZIP صور</button><button class="mini" id="dPdf9">PDF ٩ في الصفحة</button>
+      <button class="mini" id="dPdf1">PDF كارت في الصفحة</button><button class="mini" id="dCsv">كشف Excel (CSV)</button></div>
+      <p class="mut" id="dmsg" role="status"></p></div>
+    <div id="list"></div>
+  </div></div><div id="grid"></div></section>
 <section id="v-person" hidden><div class="card"><div class="ban" id="ban" role="status"></div><dl id="info"></dl>
   <button class="btn" id="yes">تمام، سجّل الحضور</button><button class="btn alt" id="back">رجوع من غير تسجيل</button>
   <div class="err" id="perr" role="alert"></div></div></section>
@@ -92,14 +110,14 @@ function reset(msg) {
   token = ''; cur = null; busy = false;
   try { sessionStorage.removeItem('t'); } catch (e) {}
   $('nav').hidden = $('out').hidden = true;
-  $('who').textContent = $('info').textContent = $('hits').textContent = $('grid').textContent = $('cmsg').textContent = '';
-  $('print').hidden = true; $('q').value = '';
+  $('who').textContent = $('info').textContent = $('hits').textContent = $('grid').textContent = $('cmsg').textContent = $('list').textContent = $('dmsg').textContent = '';
+  all = []; $('tools').hidden = $('navCards').hidden = true; $('q').value = $('fText').value = '';
   $('lerr').textContent = msg || '';
   show('login');
 }
-function enter(t, name) {
-  token = t;
-  try { sessionStorage.setItem('t', JSON.stringify([t, name])); } catch (e) {}
+function enter(t, name, admin) {
+  token = t; $('navCards').hidden = !admin;
+  try { sessionStorage.setItem('t', JSON.stringify([t, name, admin])); } catch (e) {}
   $('who').textContent = name; $('nav').hidden = $('out').hidden = false; $('pin').value = '';
   show('scan');
 }
@@ -111,7 +129,7 @@ $('v-login').onsubmit = function (e) {
   e.preventDefault();
   var b = this.querySelector('button'); b.disabled = true; $('lerr').textContent = '';
   call('login', $('ph').value, $('pin').value).then(function (r) {
-    if (r.ok) enter(r.token, r.name); else $('lerr').textContent = r.msg;
+    if (r.ok) enter(r.token, r.name, r.admin); else $('lerr').textContent = r.msg;
   }, function (x) { $('lerr').textContent = x.message; }).then(function () { b.disabled = false; });
 };
 $('out').onclick = function () { call('logout').then(function () {}, function () {}); reset(); };
@@ -218,8 +236,22 @@ $('sf').onsubmit = function (e) {
   }, function (x) { $('hits').textContent = x.message; });
 };
 
-// ── كروت الـQR — بتترسم على جهاز المنظم، مفيش بيانات بتروح لخدمة خارجية
-function cardImg(p) {
+// ── التذاكر (للمسؤولين) — الصور بتترسم على جهازك، مفيش بيانات بتروح لخدمة خارجية
+var TICKET = 'https://moabdalhydev.github.io/grad-scanner/t/';
+var all = [], working = false;
+function b64u(s) {
+  var bin = ''; new TextEncoder().encode(s).forEach(function (x) { bin += String.fromCharCode(x); });
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function ticketUrl(p) { return TICKET + '#' + p.code + '.' + b64u(p.name); }
+function waNumber(s) {
+  var d = String(s || '').replace(/[\u0660-\u0669]/g, function (x) { return x.charCodeAt(0) - 0x660; }).replace(/\D/g, '').replace(/^00/, '').replace(/^20(?=1)/, '0');
+  return /^01[0125]\d{8}$/.test(d) ? '20' + d.slice(1) : '';
+}
+function waUrl(p) {
+  return 'https://wa.me/' + waNumber(p.phone) + '?text=' + encodeURIComponent('أهلًا يا ' + p.name + ' 🎓\nدي تذكرتك لحفلة التخرج:\n' + ticketUrl(p) + '\nاحفظ الـQR ووريه للمنظمين عند الدخول.');
+}
+function cardCanvas(p) {
   var q = qrcode(0, 'M'); q.addData(p.code); q.make();
   var n = q.getModuleCount(), W = 600, H = 780, s = Math.floor(480 / (n + 8)), sz = s * n, x0 = (W - sz) / 2, y0 = 40 + s * 4;
   var c = document.createElement('canvas'); c.width = W; c.height = H;
@@ -232,24 +264,154 @@ function cardImg(p) {
   g.font = '28px "Segoe UI","Noto Sans Arabic",Tahoma,Arial'; g.fillStyle = '#374151';
   g.fillText([p.activity, p.branch].filter(Boolean).join(' · '), W / 2, y + 52, W - 40);
   g.fillStyle = '#5f6b66'; g.font = '24px monospace'; g.direction = 'ltr'; g.fillText(p.code, W / 2, y + 100);
-  return c.toDataURL('image/png');
+  return c;
+}
+function cardBlob(p) { return new Promise(function (ok) { cardCanvas(p).toBlob(ok, 'image/png'); }); }
+function fileName(p) { return p.name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ').slice(0, 80).trim() + ' ' + p.code + '.png'; }
+function save(blob, name) {
+  var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.target = '_self';
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000);
+}
+function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
+
+function fillSelect(id, key) {
+  var s = $(id), old = s.value, seen = {};
+  while (s.options.length > 1) s.remove(1);
+  all.forEach(function (p) { var v = (p[key] || '').trim(); if (v && !seen[v]) { seen[v] = 1; s.add(new Option(v, v)); } });
+  if (seen[old]) s.value = old;
+}
+function picked() {
+  var br = $('fBranch').value, ac = $('fAct').value, st = $('fSent').value, q = $('fText').value.trim();
+  return all.filter(function (p) {
+    return (!br || (p.branch || '').trim() === br) && (!ac || (p.activity || '').trim() === ac) &&
+      (!st || (st === 'bad' ? !waNumber(p.phone) : st === 'yes' ? !!p.sent : !p.sent)) && (!q || p.name.indexOf(q) >= 0);
+  });
+}
+function draw() {
+  var l = picked(), box = $('list');
+  box.textContent = '';
+  $('cmsg').textContent = all.length ? 'ظاهر ' + l.length + ' من ' + all.length + ' — اتبعت ' + all.filter(function (p) { return p.sent; }).length : 'مفيش خريجين في الشيت لسه.';
+  $('tools').hidden = !all.length;
+  l.forEach(function (p) {
+    var row = el('div', 'row'), info = el('div', 'grow'), name = el('b', '', (p.sent ? '✓ ' : '') + p.name);
+    info.append(name, el('small', '', [p.phone, p.activity, p.branch].filter(Boolean).join(' · ')));
+    var acts = el('div', 'acts');
+    if (!waNumber(p.phone)) acts.append(el('small', 'badnum', 'رقم غير صالح'));
+    else if (p.opened && !p.sent) {
+      var done = el('button', 'mini go', '✓ اتبعتت');
+      done.onclick = function () { done.disabled = true; setSent(p, true); };
+      acts.append(done);
+    }
+    if (waNumber(p.phone)) {
+      var w = el('a', 'mini' + (p.opened || p.sent ? '' : ' wa'), p.opened || p.sent ? 'تاني' : 'واتساب');
+      w.href = waUrl(p); w.target = '_blank'; w.rel = 'noopener';
+      w.onclick = function () { p.opened = true; setTimeout(draw, 300); };
+      acts.append(w);
+    }
+    if (p.sent) {
+      var undo = el('button', 'mini', 'إلغاء');
+      undo.onclick = function () { undo.disabled = true; setSent(p, false); };
+      acts.append(undo);
+    }
+    var img = el('button', 'mini', 'صورة');
+    img.onclick = function () {
+      cardBlob(p).then(function (b) {
+        var f = new File([b], fileName(p), { type: 'image/png' });
+        if (navigator.canShare && navigator.canShare({ files: [f] })) return navigator.share({ files: [f] }).catch(function (e) { if (e.name !== 'AbortError') save(b, f.name); });
+        save(b, f.name);
+      });
+    };
+    acts.append(img); row.append(info, acts); box.append(row);
+  });
+}
+function setSent(p, v) {
+  call('markSent', p.code, v).then(function () { p.sent = v ? 'نعم' : ''; if (!v) p.opened = false; draw(); },
+    function (x) { draw(); $('cmsg').textContent = x.message; });
 }
 $('gen').onclick = function () {
-  var b = this; b.disabled = true; $('cmsg').textContent = 'بنجهّز الأكواد…'; $('grid').textContent = '';
+  var b = this; b.disabled = true; $('cmsg').textContent = 'بنجهّز الأكواد…';
   call('getCards').then(function (l) {
-    l.forEach(function (p) {
-      var f = document.createElement('figure'), i = new Image(), a = document.createElement('a');
-      i.src = a.href = cardImg(p); i.alt = p.name;
-      a.download = p.name.replace(/[\\/:*?"<>|]/g, ' ') + ' ' + p.code + '.png'; a.textContent = 'تحميل';
-      f.append(i, a); $('grid').append(f);
-    });
-    $('cmsg').textContent = l.length ? l.length + ' كارت. على الموبايل اضغط مطوّلًا على الكارت لحفظه أو مشاركته.' : 'مفيش خريجين في الشيت لسه.';
-    $('print').hidden = !l.length;
+    var op = {}; all.forEach(function (p) { if (p.opened) op[p.code] = 1; });
+    all = l; all.forEach(function (p) { p.opened = !!op[p.code]; });
+    fillSelect('fBranch', 'branch'); fillSelect('fAct', 'activity'); draw();
   }, function (x) { $('cmsg').textContent = x.message; }).then(function () { b.disabled = false; });
 };
-$('print').onclick = function () { window.print(); };
+['fBranch', 'fAct', 'fSent'].forEach(function (i) { $(i).onchange = draw; });
+$('fText').oninput = draw;
+
+// ── التحميل الجماعي: بياخد اللي ظاهر بعد الفلترة
+var CRC = (function () { var t = []; for (var n = 0; n < 256; n++) { var c = n; for (var k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(u) { var c = 0xFFFFFFFF; for (var i = 0; i < u.length; i++) c = CRC[(c ^ u[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function zip(files) {
+  var parts = [], dir = [], off = 0, dirLen = 0;
+  files.forEach(function (f) {
+    var nm = new TextEncoder().encode(f.name), L = new DataView(new ArrayBuffer(30)), D = new DataView(new ArrayBuffer(46));
+    function meta(v, o) {
+      v.setUint16(o, 20, true); v.setUint16(o + 2, 0x800, true); v.setUint16(o + 4, 0, true);
+      v.setUint16(o + 6, 0, true); v.setUint16(o + 8, 33, true); v.setUint32(o + 10, f.crc, true);
+      v.setUint32(o + 14, f.data.length, true); v.setUint32(o + 18, f.data.length, true); v.setUint16(o + 22, nm.length, true);
+    }
+    L.setUint32(0, 0x04034b50, true); meta(L, 4);
+    D.setUint32(0, 0x02014b50, true); D.setUint16(4, 20, true); meta(D, 6); D.setUint32(42, off, true);
+    parts.push(L.buffer, nm, f.data); dir.push(D.buffer, nm);
+    off += 30 + nm.length + f.data.length; dirLen += 46 + nm.length;
+  });
+  var E = new DataView(new ArrayBuffer(22));
+  E.setUint32(0, 0x06054b50, true); E.setUint16(8, files.length, true); E.setUint16(10, files.length, true);
+  E.setUint32(12, dirLen, true); E.setUint32(16, off, true);
+  return new Blob(parts.concat(dir, [E.buffer]), { type: 'application/zip' });
+}
+function busyRun(fn) {
+  var l = picked();
+  if (working || !l.length) return;
+  working = true; $('tools').classList.add('busy');
+  fn(l).catch(function (e) { $('dmsg').textContent = 'حصلت مشكلة: ' + e.message; }).then(function () { working = false; $('tools').classList.remove('busy'); });
+}
+function each(l, fn) {
+  return l.reduce(function (pr, p, i) {
+    return pr.then(function () { if (i % 10 === 0) $('dmsg').textContent = 'بنجهّز ' + (i + 1) + ' من ' + l.length + '…'; return fn(p); });
+  }, Promise.resolve());
+}
+$('dZip').onclick = function () {
+  busyRun(function (l) {
+    var files = [];
+    return each(l, function (p) {
+      return cardBlob(p).then(function (b) { return b.arrayBuffer(); }).then(function (buf) { var u = new Uint8Array(buf); files.push({ name: fileName(p), data: u, crc: crc32(u) }); });
+    }).then(function () { save(zip(files), 'تذاكر حفلة التخرج.zip'); $('dmsg').textContent = 'اتجهّز ZIP فيه ' + files.length + ' صورة.'; });
+  });
+};
+function printCards(mode) {
+  busyRun(function (l) {
+    var g = $('grid'); g.textContent = ''; g.className = mode;
+    return each(l, function (p) {
+      return cardBlob(p).then(function (b) {
+        var f = el('figure'), i = new Image(); i.src = URL.createObjectURL(b); i.alt = p.name; f.append(i); g.append(f);
+        return i.decode();
+      });
+    }).then(function () { $('dmsg').textContent = l.length + ' كارت — من شاشة الطباعة اختار «حفظ PDF» أو اطبع.'; window.print(); });
+  });
+}
+$('dPdf9').onclick = function () { printCards('p9'); };
+$('dPdf1').onclick = function () { printCards('p1'); };
+window.addEventListener('afterprint', function () {
+  [].forEach.call($('grid').querySelectorAll('img'), function (i) { URL.revokeObjectURL(i.src); }); $('grid').textContent = '';
+});
+$('dCsv').onclick = function () {
+  busyRun(function (l) {
+    function cell(v) { v = String(v == null ? '' : v); if (/^[=+\-@\t\r]/.test(v)) v = "'" + v; return '"' + v.replace(/"/g, '""') + '"'; }
+    var rows = [['الاسم', 'الموبايل', 'النشاط', 'الفرع', 'الكود', 'لينك التذكرة', 'تم الإرسال'].map(cell).join(',')];
+    l.forEach(function (p) {
+      var ph = /^\d+$/.test(p.phone) ? '"=""' + p.phone + '"""' : cell(p.phone);
+      rows.push([cell(p.name), ph, cell(p.activity), cell(p.branch), cell(p.code), cell(ticketUrl(p)), cell(p.sent)].join(','));
+    });
+    save(new Blob(['\ufeff' + rows.join('\r\n')], { type: 'text/csv;charset=utf-8' }), 'تذاكر حفلة التخرج.csv');
+    $('dmsg').textContent = 'اتجهّز كشف فيه ' + l.length + ' خريج.';
+    return Promise.resolve();
+  });
+};
 
 if (inGas) { $('video').hidden = $('camBtn').hidden = true; $('camMsg').textContent = 'السكان المباشر من صفحة السكانر. هنا استخدم «صوّر الكود» أو البحث.'; }
 
-try { var sv = JSON.parse(sessionStorage.getItem('t')); if (sv) enter(sv[0], sv[1]); } catch (e) {}
+try { var sv = JSON.parse(sessionStorage.getItem('t')); if (sv) enter(sv[0], sv[1], sv[2]); } catch (e) {}
 </script></body></html>
