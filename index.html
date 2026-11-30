@@ -32,10 +32,19 @@ select{padding:11px;border:1px solid #b8c2bb;border-radius:10px;font:inherit;bac
 .row{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px}
 .row small{display:block;color:var(--mut)}.acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center}
 .mut{color:var(--mut);font-size:14px}
+.rephead{display:flex;align-items:center;gap:10px}.rephead p{flex:1;margin:0 0 10px}.rephead .mini{margin-bottom:10px}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}.tile{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px;text-align:center}
+.tile b{display:block;font-size:28px;line-height:1.3}.tile span{font-size:13px;color:var(--mut)}
+#rep h2{font-size:16px;margin:0 0 10px}.mt{padding:7px 0}.mt .l{display:flex;justify-content:space-between;gap:10px;font-size:15px}.mt .l span:last-child{color:var(--mut);white-space:nowrap}
+.tr{height:10px;border-radius:4px;background:#d9e8d2;overflow:hidden;margin-top:4px}.tr i{display:block;height:100%;background:var(--g);border-radius:4px}
+.cols{display:flex;justify-content:center;align-items:flex-end;gap:2px;height:120px;border-bottom:1px solid #b8c2bb;direction:ltr}.cols div{flex:1;max-width:36px;min-width:0;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;font-size:12px}
+.cols i{display:block;width:100%;background:var(--g);border-radius:4px 4px 0 0}.xs{display:flex;justify-content:center;gap:2px;direction:ltr;font-size:11px;color:var(--mut)}.xs span{flex:1;max-width:36px;min-width:0;text-align:center;overflow:visible;white-space:nowrap}
+.note{background:#fff3cd;color:var(--amb);border-radius:12px;padding:12px;margin-bottom:14px;font-size:14px}
+nav button{font-size:15px}
 @media print{header,nav,.noprint{display:none!important}body{background:#fff}main{max-width:none;padding:0}#grid.p9{display:grid;grid-template-columns:repeat(3,1fr);gap:4mm}#grid.p9 figure{border:1px dashed #bbb}#grid.p1{display:block}#grid.p1 figure{break-after:page;width:120mm;margin:20mm auto 0}#grid.p1 figure:last-child{break-after:auto}@page{size:A4;margin:10mm}}
 </style></head><body>
 <header><b>🎓 حضور حفلة التخرج<small id="who"></small></b><button id="out" hidden>خروج</button></header>
-<nav id="nav" hidden><button data-v="scan">سكان</button><button data-v="find">بحث</button><button data-v="cards" id="navCards" hidden>الكروت</button></nav>
+<nav id="nav" hidden><button data-v="scan">سكان</button><button data-v="find">بحث</button><button data-v="cards" id="navCards" hidden>الكروت</button><button data-v="rep" id="navRep" hidden>التقرير</button></nav>
 <main>
 <form class="card" id="v-login">
   <label for="ph">رقم الموبايل</label><input id="ph" type="tel" autocomplete="username" required>
@@ -66,6 +75,8 @@ select{padding:11px;border:1px solid #b8c2bb;border-radius:10px;font:inherit;bac
       <p class="mut" id="dmsg" role="status"></p></div>
     <div id="list"></div>
   </div></div><div id="grid"></div></section>
+<section id="v-rep" hidden><div class="rephead"><p class="mut" id="rmsg" role="status"></p><button class="mini" id="rbtn">تحديث</button></div>
+  <div id="rep"></div></section>
 <section id="v-person" hidden><div class="card"><div class="ban" id="ban" role="status"></div><dl id="info"></dl>
   <button class="btn" id="yes">تمام، سجّل الحضور</button><button class="btn alt" id="back">رجوع من غير تسجيل</button>
   <div class="err" id="perr" role="alert"></div></div></section>
@@ -78,7 +89,7 @@ var token = '', stream = null, cur = null, from = 'scan', busy = false;
 // جوه Apps Script بننادي السيرفر مباشرة، وبره (صفحة السكانر) بننادي نفس السيرفر بـ fetch.
 var API = 'https://script.google.com/macros/s/AKfycbx9cj7zsbh7HBPvg5jsJVH18rOKkJGAE8HC3bDZ-d51W2ybfs_8MlmAPpwI9098vz3OSg/exec';
 var inGas = !!(window.google && google.script && google.script.run);
-var VIEWS = ['login', 'scan', 'find', 'cards', 'person'];
+var VIEWS = ['login', 'scan', 'find', 'cards', 'rep', 'person'];
 
 function call(fn) {
   var args = [].slice.call(arguments, 1);
@@ -103,18 +114,19 @@ function show(v) {
   VIEWS.forEach(function (x) { $('v-' + x).hidden = x !== v; });
   [].forEach.call($('nav').children, function (b) { b.classList.toggle('on', b.dataset.v === v); });
   if (v === 'scan') stats();
+  if (v === 'rep') report(); else clearTimeout(repT);
 }
 function reset(msg) {
   token = ''; cur = null; busy = false; st = null; stAt = 0;
   try { sessionStorage.removeItem('t'); } catch (e) {}
   $('nav').hidden = $('out').hidden = true;
   $('who').textContent = $('info').textContent = $('hits').textContent = $('grid').textContent = $('cmsg').textContent = $('list').textContent = $('dmsg').textContent = '';
-  all = []; $('tools').hidden = $('navCards').hidden = true; $('q').value = $('fText').value = '';
+  all = []; $('tools').hidden = $('navCards').hidden = $('navRep').hidden = true; $('rep').textContent = $('rmsg').textContent = ''; $('q').value = $('fText').value = '';
   $('lerr').textContent = msg || '';
   show('login');
 }
 function enter(t, name, admin) {
-  token = t; $('navCards').hidden = !admin;
+  token = t; $('navCards').hidden = $('navRep').hidden = !admin;
   try { sessionStorage.setItem('t', JSON.stringify([t, name, admin])); } catch (e) {}
   $('who').textContent = name; $('nav').hidden = $('out').hidden = false; $('pin').value = '';
   show('scan');
@@ -307,6 +319,68 @@ $('gen').onclick = function () {
 };
 ['fBranch', 'fAct'].forEach(function (i) { $(i).onchange = draw; });
 $('fText').oninput = draw;
+
+// ── التقرير: أعداد بس، وبيتحدّث لوحده كل ٣٠ ثانية طول ما هو مفتوح
+var repT = 0, repBusy = false;
+$('rbtn').onclick = function () { report(); };
+function report() {
+  clearTimeout(repT);
+  if (repBusy) return;
+  repBusy = true;
+  var tk = token;
+  if (!$('rep').children.length) $('rmsg').textContent = 'بنجهّز التقرير…';
+  call('getReport').then(function (r) {
+    if (tk !== token) return;
+    drawReport(r);
+    $('rmsg').textContent = 'آخر تحديث ' + new Date().toLocaleTimeString('ar-EG-u-nu-latn', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  }, function (x) { if (tk === token) $('rmsg').textContent = x.message + ($('rep').children.length ? ' — الأرقام اللي تحت قديمة' : ''); })
+    .then(function () { repBusy = false; if (!$('v-rep').hidden) repT = setTimeout(report, 30000); });
+}
+function pct(p, t) { return '⁦' + (t ? Math.round(p * 100 / t) : 0) + '%⁩'; }
+function meters(title, rows, whole) {
+  var c = el('div', 'card'); c.append(el('h2', '', title));
+  if (!rows.length) c.append(el('p', 'mut', 'مفيش بيانات لسه'));
+  rows.forEach(function (x) {
+    var d = el('div', 'mt'), l = el('div', 'l'), base = whole || x.t, tr = el('div', 'tr'), i = el('i');
+    var txt = whole ? x.p + ' · ' + pct(x.p, whole) : x.p + ' من ' + x.t + ' · ' + pct(x.p, x.t);
+    l.append(el('span', '', x.k), el('span', '', txt));
+    i.style.width = (base ? x.p * 100 / base : 0) + '%'; tr.append(i);
+    d.title = x.k + ': ' + txt + (whole ? '' : ' · لسه ' + (x.t - x.p)); d.append(l, tr); c.append(d);
+  });
+  return c;
+}
+function timeline(r) {
+  var ks = Object.keys(r.time).sort(), c = el('div', 'card');
+  c.append(el('h2', '', 'الحضور كل نص ساعة' + (r.day ? ' — ' + r.day : '')));
+  if (!ks.length) { c.append(el('p', 'mut', 'مفيش حضور لسه')); return c; }
+  function n(k) { return Number(k.slice(0, 2)) * 2 + (k.slice(3) === '30' ? 1 : 0); }
+  var slots = [], a = n(ks[0]), b = n(ks[ks.length - 1]), mx = 0;
+  for (var s = a; s <= b; s++) { var k = ('0' + (s >> 1)).slice(-2) + ':' + (s % 2 ? '30' : '00'), v = r.time[k] || 0; mx = Math.max(mx, v); slots.push([k, v]); }
+  var cs = el('div', 'cols'), xs = el('div', 'xs'), step = Math.ceil(slots.length / 7);
+  cs.setAttribute('role', 'img');
+  cs.setAttribute('aria-label', slots.map(function (x) { return x[0] + ': ' + x[1]; }).join('، '));
+  slots.forEach(function (x, j) {
+    var d = el('div'), i = el('i'); d.title = x[0] + ' — ' + x[1] + ' حضور';
+    if (slots.length <= 12 || x[1] === mx) d.append(el('span', '', x[1] ? String(x[1]) : ''));
+    i.style.height = (x[1] / mx * 84) + '%'; d.append(i); cs.append(d);
+    xs.append(el('span', '', j % step ? '' : x[0]));
+  });
+  c.append(cs, xs);
+  return c;
+}
+function drawReport(r) {
+  var box = el('div'), ts = el('div', 'tiles');
+  [['حضروا', r.present], ['لسه', r.total - r.present], ['نسبة الحضور', pct(r.present, r.total)]].forEach(function (x) {
+    var t = el('div', 'tile'); t.append(el('b', '', String(x[1])), el('span', '', x[0])); ts.append(t);
+  });
+  box.append(ts);
+  if (r.unlisted.length) {
+    box.append(el('div', 'note', '⚠ قيم مش في «القوائم»: ' + r.unlisted.slice(0, 6).map(function (u) { return u.col + ' «' + u.v + '» (' + u.n + ')'; }).join('، ') +
+      (r.unlisted.length > 6 ? ' و' + (r.unlisted.length - 6) + ' غيرهم' : '') + '. من الشيت: حفلة التخرج ← توحيد أسماء الأنشطة والفروع.'));
+  }
+  box.append(meters('الحضور بالنشاط (' + r.total + ' خريج)', r.act), meters('الحضور بالفرع', r.branch), timeline(r), meters('سجّلهم مين', r.staff, r.present));
+  $('rep').textContent = ''; $('rep').append(box);
+}
 
 // ── التحميل الجماعي: بياخد اللي ظاهر بعد الفلترة
 var CRC = (function () { var t = []; for (var n = 0; n < 256; n++) { var c = n; for (var k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
