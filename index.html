@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>حضور حفلة التخرج</title><base target="_top">
+<style>
+:root{--g:#38761d;--n:#374151;--bg:#f4f6f4;--line:#d9dfd9;--mut:#5f6b66;--red:#b42318;--amb:#7a5200}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:#1c2420;font:16px/1.6 -apple-system,"Segoe UI","Noto Sans Arabic",Tahoma,Arial,sans-serif}
+header{background:var(--n);color:#fff;padding:12px 16px;display:flex;align-items:center;gap:12px}
+header b{flex:1;font-size:17px}header small{opacity:.85;display:block;font-weight:400}
+header button{background:none;border:1px solid #ffffff66;color:#fff;border-radius:8px;padding:6px 12px;font:inherit;font-size:14px}
+main{max-width:560px;margin:0 auto;padding:16px}
+nav{display:flex;background:#fff;border-bottom:1px solid var(--line)}
+nav button{flex:1;padding:12px 4px;border:0;background:none;font:inherit;color:var(--mut);border-bottom:3px solid transparent}
+nav button.on{color:var(--g);font-weight:700;border-color:var(--g)}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+label{display:block;font-size:14px;color:var(--mut);margin:8px 0 4px}
+input[type=tel],input[type=password],input[type=search]{width:100%;padding:12px;border:1px solid #b8c2bb;border-radius:10px;font:inherit}
+.btn{display:block;width:100%;padding:14px;border:0;border-radius:12px;background:var(--g);color:#fff;font:inherit;font-weight:700;margin-top:12px;text-align:center;cursor:pointer}
+.btn.alt{background:#fff;color:var(--n);border:1px solid #b8c2bb}.btn:disabled{opacity:.55}
+.err{color:var(--red);margin-top:10px;min-height:1.6em}
+#video{width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px;background:#111;display:block}
+dl{margin:8px 0 0}dl div{display:flex;gap:12px;padding:9px 0;border-top:1px solid var(--line)}
+dt{color:var(--mut);width:104px;flex:none}dd{margin:0;font-weight:600;word-break:break-word}
+.ban{border-radius:10px;padding:12px;font-weight:700;text-align:center;margin-bottom:8px}
+.ok{background:#d1e7dd;color:#14532d}.wait{background:#e2e8f0;color:#1f4e79}.warn{background:#fff3cd;color:var(--amb)}.bad{background:#f8d7da;color:var(--red)}
+.hit{display:block;width:100%;text-align:right;background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:8px;font:inherit}
+.hit small{color:var(--mut);display:block}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+#grid figure{margin:0;background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px;text-align:center;break-inside:avoid}
+#grid img{width:100%;display:block}#grid a{font-size:14px;color:var(--g)}
+.mut{color:var(--mut);font-size:14px}
+@media print{header,nav,.noprint,#grid a{display:none!important}body{background:#fff}main{max-width:none;padding:0}#grid{grid-template-columns:repeat(3,1fr)}@page{size:A4;margin:10mm}}
+</style></head><body>
+<header><b>🎓 حضور حفلة التخرج<small id="who"></small></b><button id="out" hidden>خروج</button></header>
+<nav id="nav" hidden><button data-v="scan">سكان</button><button data-v="find">بحث</button><button data-v="cards">أكواد QR</button></nav>
+<main>
+<form class="card" id="v-login">
+  <label for="ph">رقم الموبايل</label><input id="ph" type="tel" autocomplete="username" required>
+  <label for="pin">الـPIN</label><input id="pin" type="password" inputmode="numeric" autocomplete="current-password" required>
+  <button class="btn">دخول</button><div class="err" id="lerr" role="alert"></div>
+</form>
+<section id="v-scan" hidden>
+  <p id="stats" class="mut"></p>
+  <div class="card"><video id="video" playsinline muted></video>
+    <p id="camMsg" class="mut" role="status"></p>
+    <button class="btn" id="camBtn">افتح الكاميرا</button>
+    <label class="btn alt">أو صوّر الكود<input id="file" type="file" accept="image/*" capture="environment" hidden></label>
+  </div>
+</section>
+<section id="v-find" hidden><form class="card" id="sf"><label for="q">الاسم، أو ٤ أرقام من الموبايل أو البطاقة</label>
+  <input id="q" type="search"><button class="btn">بحث</button></form><div id="hits"></div></section>
+<section id="v-cards" hidden><div class="noprint"><button class="btn" id="gen">توليد / تحديث الأكواد</button>
+  <button class="btn alt" id="print" hidden>طباعة أو حفظ PDF</button><p class="mut" id="cmsg"></p></div><div id="grid"></div></section>
+<section id="v-person" hidden><div class="card"><div class="ban" id="ban" role="status"></div><dl id="info"></dl>
+  <button class="btn" id="yes">تمام، سجّل الحضور</button><button class="btn alt" id="back">رجوع من غير تسجيل</button>
+  <div class="err" id="perr" role="alert"></div></div></section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js" integrity="sha384-b5Ya4Bq3qCyz39m2ISh+4DxjAIljdeFwK/BsXLuj9gugaNwAcj/ia15fxNZL9Nlx" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js" integrity="sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k" crossorigin="anonymous"></script>
+<script>
+var $ = function (i) { return document.getElementById(i); };
+var token = '', stream = null, cur = null, from = 'scan', busy = false;
+// جوه Apps Script بننادي السيرفر مباشرة، وبره (صفحة السكانر) بننادي نفس السيرفر بـ fetch.
+var API = 'https://script.google.com/macros/s/AKfycbx9cj7zsbh7HBPvg5jsJVH18rOKkJGAE8HC3bDZ-d51W2ybfs_8MlmAPpwI9098vz3OSg/exec';
+var inGas = !!(window.google && google.script && google.script.run);
+var VIEWS = ['login', 'scan', 'find', 'cards', 'person'];
+
+function call(fn) {
+  var args = [].slice.call(arguments, 1);
+  if (fn !== 'login') args.unshift(token);
+  return (inGas ? new Promise(function (ok, no) {
+    var run = google.script.run.withSuccessHandler(ok).withFailureHandler(no);
+    run[fn].apply(run, args);
+  }) : fetch(API, { method: 'POST', body: JSON.stringify({ fn: fn, args: args }) }).then(function (r) {
+    if (!r.ok) throw new Error('السيرفر مش متاح');
+    return r.json();
+  }, function () { throw new Error('مفيش اتصال — راجع الإنترنت'); }).then(function (r) {
+    if (r.e) throw new Error(r.e);
+    return r.v;
+  })).catch(function (e) {
+    var m = (e && e.message) || String(e);
+    if (/AUTH/.test(m)) { reset('الجلسة انتهت — سجّل دخول تاني'); m = 'الجلسة انتهت'; }
+    throw new Error(m.replace(/^Error:\s*/, ''));
+  });
+}
+function show(v) {
+  if (v !== 'scan') stopCam();
+  VIEWS.forEach(function (x) { $('v-' + x).hidden = x !== v; });
+  [].forEach.call($('nav').children, function (b) { b.classList.toggle('on', b.dataset.v === v); });
+  if (v === 'scan') stats();
+}
+function reset(msg) {
+  token = ''; cur = null; busy = false;
+  try { sessionStorage.removeItem('t'); } catch (e) {}
+  $('nav').hidden = $('out').hidden = true;
+  $('who').textContent = $('info').textContent = $('hits').textContent = $('grid').textContent = $('cmsg').textContent = '';
+  $('print').hidden = true; $('q').value = '';
+  $('lerr').textContent = msg || '';
+  show('login');
+}
+function enter(t, name) {
+  token = t;
+  try { sessionStorage.setItem('t', JSON.stringify([t, name])); } catch (e) {}
+  $('who').textContent = name; $('nav').hidden = $('out').hidden = false; $('pin').value = '';
+  show('scan');
+}
+function stats() {
+  call('getStats').then(function (s) { $('stats').textContent = 'حضر ' + s.present + ' من ' + s.total; }, function () {});
+}
+
+$('v-login').onsubmit = function (e) {
+  e.preventDefault();
+  var b = this.querySelector('button'); b.disabled = true; $('lerr').textContent = '';
+  call('login', $('ph').value, $('pin').value).then(function (r) {
+    if (r.ok) enter(r.token, r.name); else $('lerr').textContent = r.msg;
+  }, function (x) { $('lerr').textContent = x.message; }).then(function () { b.disabled = false; });
+};
+$('out').onclick = function () { call('logout').then(function () {}, function () {}); reset(); };
+$('nav').onclick = function (e) { if (e.target.dataset.v) show(e.target.dataset.v); };
+
+// ── الكاميرا
+$('camBtn').onclick = function () { if (stream) stopCam(); else startCam(); };
+function startCam() {
+  $('camMsg').textContent = '';
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { camFail(); return; }
+  navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }).then(function (s) {
+    if ($('v-scan').hidden || stream) { s.getTracks().forEach(function (t) { t.stop(); }); return; }
+    stream = s; $('video').srcObject = s; $('video').play();
+    $('camBtn').textContent = 'اقفل الكاميرا';
+    tick();
+  }).catch(camFail);
+}
+function camFail() { $('camMsg').textContent = 'الكاميرا مافتحتش — اسمح بيها من إعدادات المتصفح، أو استخدم «صوّر الكود» أو البحث بالاسم.'; }
+function stopCam() {
+  if (stream) stream.getTracks().forEach(function (t) { t.stop(); });
+  stream = null; $('video').srcObject = null; $('camBtn').textContent = 'افتح الكاميرا';
+}
+var cv = document.createElement('canvas'), cx = cv.getContext('2d', { willReadFrequently: true });
+function decode(src, w, h) {
+  var k = Math.min(1, 800 / Math.max(w, h));
+  cv.width = Math.round(w * k); cv.height = Math.round(h * k);
+  cx.drawImage(src, 0, 0, cv.width, cv.height);
+  var r = jsQR(cx.getImageData(0, 0, cv.width, cv.height).data, cv.width, cv.height);
+  return r && r.data;
+}
+function tick() {
+  if (!stream) return;
+  var v = $('video');
+  if (v.videoWidth && !busy) {
+    var c = decode(v, v.videoWidth, v.videoHeight);
+    if (c) { if (navigator.vibrate) navigator.vibrate(80); openPerson(c, 'scan'); return; }
+  }
+  setTimeout(tick, 180);
+}
+$('file').onchange = function () {
+  var f = this.files[0];
+  if (!f) return;
+  var im = new Image(), url = URL.createObjectURL(f);
+  im.onload = function () {
+    var c = decode(im, im.naturalWidth, im.naturalHeight);
+    URL.revokeObjectURL(url); $('file').value = '';
+    if (c) openPerson(c, 'scan'); else $('camMsg').textContent = 'مقدرتش أقرا كود في الصورة — قرّب وجرّب تاني.';
+  };
+  im.onerror = function () { $('file').value = ''; $('camMsg').textContent = 'الصورة مافتحتش.'; };
+  im.src = url;
+};
+
+// ── بيانات الخريج ثم التأكيد
+function openPerson(code, src) {
+  if (busy) return;
+  busy = true; from = src; cur = null;
+  $('info').textContent = $('perr').textContent = ''; $('yes').hidden = true;
+  $('back').textContent = 'رجوع';
+  ban('wait', 'بنجيب البيانات…'); show('person');
+  call('lookup', code).then(render, function (e) { ban('bad', e.message); }).then(function () { busy = false; });
+}
+function ban(c, t) { $('ban').className = 'ban ' + c; $('ban').textContent = t; }
+function render(r) {
+  var m = {
+    found: ['wait', 'راجع البيانات مع الخريج'], ok: ['ok', '✓ تم تسجيل الحضور'],
+    already: ['warn', 'اتسجّل قبل كده'], not_found: ['bad', 'الكود مش موجود في الشيت'],
+    dup_code: ['bad', 'الكود ده متكرر في الشيت — كلّم المسؤول']
+  }[r.status];
+  ban(m[0], m[1]); $('info').textContent = '';
+  if (r.name) {
+    [['الاسم', r.name], ['الموبايل', r.phone], ['رقم البطاقة', r.nid], ['النشاط', r.activity], ['الفرع', r.branch],
+     ['وقت الحضور', r.time], ['سجّله', r.by]].forEach(function (p, i) {
+      if (i > 4 && !p[1]) return;
+      var d = document.createElement('div'), a = document.createElement('dt'), b = document.createElement('dd');
+      a.textContent = p[0]; b.textContent = p[1] || '—';
+      d.append(a, b); $('info').append(d);
+    });
+  }
+  cur = r.status === 'found' ? r.code : null;
+  $('yes').hidden = !cur; $('yes').disabled = false;
+  $('back').textContent = cur ? 'رجوع من غير تسجيل' : 'التالي';
+}
+$('yes').onclick = function () {
+  if (!cur) return;
+  var b = this; b.disabled = $('back').disabled = true; $('perr').textContent = '';
+  call('checkIn', cur).then(render, function (e) {
+    $('perr').textContent = e.message + ' — لو ضغطت تاني ومكان اتسجّل هيقولك.'; b.disabled = false;
+  }).then(function () { $('back').disabled = false; });
+};
+$('back').onclick = function () { show(from); if (from === 'scan' && !inGas) startCam(); };
+
+// ── البحث
+$('sf').onsubmit = function (e) {
+  e.preventDefault(); $('hits').textContent = 'بندوّر…';
+  call('search', $('q').value).then(function (l) {
+    $('hits').textContent = l.length ? '' : 'مفيش نتايج';
+    l.forEach(function (p) {
+      var b = document.createElement('button'), s = document.createElement('small');
+      b.className = 'hit'; b.textContent = (p.present ? '✓ ' : '') + p.name;
+      s.textContent = [p.activity, p.branch].filter(Boolean).join(' · ');
+      b.append(s); b.onclick = function () { openPerson(p.code, 'find'); };
+      $('hits').append(b);
+    });
+  }, function (x) { $('hits').textContent = x.message; });
+};
+
+// ── كروت الـQR — بتترسم على جهاز المنظم، مفيش بيانات بتروح لخدمة خارجية
+function cardImg(p) {
+  var q = qrcode(0, 'M'); q.addData(p.code); q.make();
+  var n = q.getModuleCount(), W = 600, H = 780, s = Math.floor(480 / (n + 8)), sz = s * n, x0 = (W - sz) / 2, y0 = 40 + s * 4;
+  var c = document.createElement('canvas'); c.width = W; c.height = H;
+  var g = c.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.fillStyle = '#000';
+  for (var r = 0; r < n; r++) for (var k = 0; k < n; k++) if (q.isDark(r, k)) g.fillRect(x0 + k * s, y0 + r * s, s, s);
+  g.textAlign = 'center'; g.direction = 'rtl';
+  var y = y0 + sz + s * 4 + 55;
+  g.font = 'bold 38px "Segoe UI","Noto Sans Arabic",Tahoma,Arial'; g.fillText(p.name, W / 2, y, W - 40);
+  g.font = '28px "Segoe UI","Noto Sans Arabic",Tahoma,Arial'; g.fillStyle = '#374151';
+  g.fillText([p.activity, p.branch].filter(Boolean).join(' · '), W / 2, y + 52, W - 40);
+  g.fillStyle = '#5f6b66'; g.font = '24px monospace'; g.direction = 'ltr'; g.fillText(p.code, W / 2, y + 100);
+  return c.toDataURL('image/png');
+}
+$('gen').onclick = function () {
+  var b = this; b.disabled = true; $('cmsg').textContent = 'بنجهّز الأكواد…'; $('grid').textContent = '';
+  call('getCards').then(function (l) {
+    l.forEach(function (p) {
+      var f = document.createElement('figure'), i = new Image(), a = document.createElement('a');
+      i.src = a.href = cardImg(p); i.alt = p.name;
+      a.download = p.name.replace(/[\\/:*?"<>|]/g, ' ') + ' ' + p.code + '.png'; a.textContent = 'تحميل';
+      f.append(i, a); $('grid').append(f);
+    });
+    $('cmsg').textContent = l.length ? l.length + ' كارت. على الموبايل اضغط مطوّلًا على الكارت لحفظه أو مشاركته.' : 'مفيش خريجين في الشيت لسه.';
+    $('print').hidden = !l.length;
+  }, function (x) { $('cmsg').textContent = x.message; }).then(function () { b.disabled = false; });
+};
+$('print').onclick = function () { window.print(); };
+
+if (inGas) { $('video').hidden = $('camBtn').hidden = true; $('camMsg').textContent = 'السكان المباشر من صفحة السكانر. هنا استخدم «صوّر الكود» أو البحث.'; }
+
+try { var sv = JSON.parse(sessionStorage.getItem('t')); if (sv) enter(sv[0], sv[1]); } catch (e) {}
+</script></body></html>
