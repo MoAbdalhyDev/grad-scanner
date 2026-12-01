@@ -17,11 +17,18 @@ input[type=tel],input[type=password],input[type=search]{width:100%;padding:12px;
 .btn{display:block;width:100%;padding:14px;border:0;border-radius:12px;background:var(--g);color:#fff;font:inherit;font-weight:700;margin-top:12px;text-align:center;cursor:pointer}
 .btn.alt{background:#fff;color:var(--n);border:1px solid #b8c2bb}.btn:disabled{opacity:.55}
 .err{color:var(--red);margin-top:10px;min-height:1.6em}
-#video{width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px;background:#111;display:block}
+.cam{position:relative}#video{width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px;background:#111;display:block}
+.cam .fr{position:absolute;inset:16%;border:3px solid #ffffffb3;border-radius:18px;pointer-events:none}.cam:not(.on) .fr{display:none}
+#torch{position:absolute;left:10px;top:10px;border:0;border-radius:10px;padding:8px 12px;background:#000000a6;color:#fff;font:inherit;font-size:14px}
 dl{margin:8px 0 0}dl div{display:flex;gap:12px;padding:9px 0;border-top:1px solid var(--line)}
 dt{color:var(--mut);width:104px;flex:none}dd{margin:0;font-weight:600;word-break:break-word}
-.ban{border-radius:10px;padding:12px;font-weight:700;text-align:center;margin-bottom:8px}
-.ok{background:#d1e7dd;color:#14532d}.wait{background:#e2e8f0;color:#1f4e79}.warn{background:#fff3cd;color:var(--amb)}.bad{background:#f8d7da;color:var(--red)}
+.ban{border-radius:12px;padding:16px 12px;font-weight:700;font-size:21px;text-align:center;margin-bottom:12px}
+.ban.load::before{content:"";display:inline-block;width:18px;height:18px;margin-left:8px;border:3px solid #1f4e7940;border-top-color:#1f4e79;border-radius:50%;vertical-align:-3px;animation:sp .8s linear infinite}@keyframes sp{to{transform:rotate(1turn)}}
+.nm{font-size:30px;font-weight:800;line-height:1.35;text-align:center;overflow-wrap:anywhere}.sub{font-size:19px;text-align:center;color:var(--n);margin-bottom:8px}
+#info dd.num{direction:ltr;text-align:right;flex:1}
+#v-person{padding-bottom:190px}.bar{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);padding:4px 16px calc(12px + env(safe-area-inset-bottom));z-index:5}.bar>div{max-width:528px;margin:0 auto}.bar .btn{margin-top:8px}
+.btn.red{background:#fff;color:var(--red);border:1px solid var(--red);padding:10px}
+.ban.ok{background:#14692f;color:#fff}.wait{background:#e2e8f0;color:#1f4e79}.ban.warn{background:#ffd24d;color:#4a3200}.ban.bad{background:#b42318;color:#fff}
 .hit{display:block;width:100%;text-align:right;background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:8px;font:inherit}
 .hit small{color:var(--mut);display:block}
 #grid{display:none}#grid figure{margin:0;break-inside:avoid}#grid img{width:100%;display:block}
@@ -53,7 +60,7 @@ nav button{font-size:15px}
 </form>
 <section id="v-scan" hidden>
   <p id="stats" class="mut"></p>
-  <div class="card"><video id="video" playsinline muted></video>
+  <div class="card"><div class="cam" id="cam"><video id="video" playsinline muted></video><div class="fr"></div><button type="button" id="torch" hidden>فلاش</button></div>
     <p id="camMsg" class="mut" role="status"></p>
     <button class="btn" id="camBtn">افتح الكاميرا</button>
     <label class="btn alt">أو صوّر الكود<input id="file" type="file" accept="image/*" capture="environment" hidden></label>
@@ -77,47 +84,64 @@ nav button{font-size:15px}
   </div></div><div id="grid"></div></section>
 <section id="v-rep" hidden><div class="rephead"><p class="mut" id="rmsg" role="status"></p><button class="mini" id="rbtn">تحديث</button></div>
   <div id="rep"></div></section>
-<section id="v-person" hidden><div class="card"><div class="ban" id="ban" role="status"></div><dl id="info"></dl>
-  <button class="btn" id="yes">تمام، سجّل الحضور</button><button class="btn alt" id="back">رجوع من غير تسجيل</button>
-  <div class="err" id="perr" role="alert"></div></div></section>
+<section id="v-person" hidden><div class="card"><div class="ban" id="ban" role="status"></div><div id="info"></div>
+  <div class="err" id="perr" role="alert"></div></div>
+  <div class="bar"><div><button class="btn" id="yes">تمام، سجّل الحضور</button><button class="btn" id="again" hidden>جرّب تاني</button>
+  <button class="btn alt" id="back">رجوع من غير تسجيل</button><button class="btn red" id="undo" hidden>إلغاء التسجيل</button></div></div></section>
 </main>
-<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js" integrity="sha384-b5Ya4Bq3qCyz39m2ISh+4DxjAIljdeFwK/BsXLuj9gugaNwAcj/ia15fxNZL9Nlx" crossorigin="anonymous"></script>
-<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js" integrity="sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k" crossorigin="anonymous"></script>
+<script src="lib/jsQR-1.4.0.js" integrity="sha384-b5Ya4Bq3qCyz39m2ISh+4DxjAIljdeFwK/BsXLuj9gugaNwAcj/ia15fxNZL9Nlx" crossorigin="anonymous"></script>
+<script src="lib/qrcode-1.4.4.js" integrity="sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k" crossorigin="anonymous"></script>
 <script>
 var $ = function (i) { return document.getElementById(i); };
-var token = '', stream = null, cur = null, from = 'scan', busy = false;
+var token = '', isAdmin = false, stream = null, cur = null, from = 'scan', busy = false, seq = 0, saving = false, autoT = 0;
 // جوه Apps Script بننادي السيرفر مباشرة، وبره (صفحة السكانر) بننادي نفس السيرفر بـ fetch.
 var API = 'https://script.google.com/macros/s/AKfycbx9cj7zsbh7HBPvg5jsJVH18rOKkJGAE8HC3bDZ-d51W2ybfs_8MlmAPpwI9098vz3OSg/exec';
 var inGas = !!(window.google && google.script && google.script.run);
 var VIEWS = ['login', 'scan', 'find', 'cards', 'rep', 'person'];
 
-function call(fn) {
-  var args = [].slice.call(arguments, 1);
-  if (fn !== 'login') args.unshift(token);
-  return (inGas ? new Promise(function (ok, no) {
+var LIMIT = { checkIn: 25000, undo: 25000, getCards: 60000, search: 20000 };   // غير كده ١٥ ثانية
+var SAFE = { lookup: 1, getStats: 1, search: 1, getReport: 1 };                 // قراءة بس — بتتعاد مرة لوحدها لو جوجل رجّعت خطأ
+function net(m) { var e = new Error(m); e.net = true; return e; }
+function send(fn, args) {
+  var ctl = window.AbortController ? new AbortController() : null, tm;
+  var late = new Promise(function (_, no) {
+    tm = setTimeout(function () { no(new Error('النت بطيء — الطلب خد وقت طويل')); if (ctl) ctl.abort(); }, LIMIT[fn] || 15000);
+  });
+  var req = inGas ? new Promise(function (ok, no) {
     var run = google.script.run.withSuccessHandler(ok).withFailureHandler(no);
     run[fn].apply(run, args);
-  }) : fetch(API, { method: 'POST', body: JSON.stringify({ fn: fn, args: args }) }).then(function (r) {
-    if (!r.ok) throw new Error('السيرفر مش متاح');
-    return r.json().catch(function () { throw new Error('جوجل مردّش صح — جرّب تاني'); });
-  }, function () { throw new Error('مفيش اتصال — راجع الإنترنت'); }).then(function (r) {
+  }) : fetch(API, { method: 'POST', body: JSON.stringify({ fn: fn, args: args }), signal: ctl ? ctl.signal : undefined }).then(function (r) {
+    if (!r.ok) throw net('السيرفر مش متاح — جرّب تاني');
+    return r.json().catch(function () { throw net('جوجل مردّش صح — جرّب تاني'); });
+  }, function () { throw net('مفيش اتصال — راجع الإنترنت'); }).then(function (r) {
     if (r.e) throw new Error(r.e);
     return r.v;
-  })).catch(function (e) {
+  });
+  return Promise.race([req, late]).then(function (v) { clearTimeout(tm); return v; }, function (e) { clearTimeout(tm); throw e; });
+}
+function call(fn) {
+  var args = [].slice.call(arguments, 1), tk = token;
+  if (fn !== 'login') args.unshift(token);
+  return send(fn, args).catch(function (e) {
+    if (!e || !e.net || !SAFE[fn]) throw e;
+    return new Promise(function (ok) { setTimeout(ok, 600); }).then(function () { return send(fn, args); });
+  }).catch(function (e) {
     var m = (e && e.message) || String(e);
-    if (/AUTH/.test(m)) { reset('الجلسة انتهت — سجّل دخول تاني'); m = 'الجلسة انتهت'; }
+    if (/AUTH/.test(m)) { if (tk === token) reset('الجلسة انتهت — سجّل دخول تاني'); m = 'الجلسة انتهت'; }
     throw new Error(m.replace(/^Error:\s*/, ''));
   });
 }
 function show(v) {
-  if (v !== 'scan') stopCam();
+  clearTimeout(autoT); clearTimeout(idleT);
+  if (v !== 'person') { seq++; busy = false; }
+  if (v !== 'scan' && !(v === 'person' && from === 'scan')) stopCam();
   VIEWS.forEach(function (x) { $('v-' + x).hidden = x !== v; });
   [].forEach.call($('nav').children, function (b) { b.classList.toggle('on', b.dataset.v === v); });
-  if (v === 'scan') stats();
+  if (v === 'scan') { stats(); resumeCam(); }
   if (v === 'rep') report(); else clearTimeout(repT);
 }
 function reset(msg) {
-  token = ''; cur = null; busy = false; st = null; stAt = 0;
+  token = ''; isAdmin = false; cur = null; busy = saving = false; st = null; stAt = 0; skip = { code: '', t: 0 };
   try { sessionStorage.removeItem('t'); } catch (e) {}
   $('nav').hidden = $('out').hidden = true;
   $('who').textContent = $('info').textContent = $('hits').textContent = $('grid').textContent = $('cmsg').textContent = $('list').textContent = $('dmsg').textContent = '';
@@ -126,7 +150,7 @@ function reset(msg) {
   show('login');
 }
 function enter(t, name, admin) {
-  token = t; $('navCards').hidden = $('navRep').hidden = !admin;
+  token = t; isAdmin = !!admin; $('navCards').hidden = $('navRep').hidden = !admin;
   try { sessionStorage.setItem('t', JSON.stringify([t, name, admin])); } catch (e) {}
   $('who').textContent = name; $('nav').hidden = $('out').hidden = false; $('pin').value = '';
   show('scan');
@@ -148,24 +172,66 @@ $('v-login').onsubmit = function (e) {
   }, function (x) { $('lerr').textContent = x.message; }).then(function () { b.disabled = false; });
 };
 $('out').onclick = function () { call('logout').then(function () {}, function () {}); reset(); };
-$('nav').onclick = function (e) { if (e.target.dataset.v) show(e.target.dataset.v); };
+$('nav').onclick = function (e) { if (e.target.dataset.v && !saving) show(e.target.dataset.v); };
 
-// ── الكاميرا
-$('camBtn').onclick = function () { if (stream) stopCam(); else startCam(); };
+// ── الكاميرا: بتفضل مفتوحة بين الخريجين، وبتفتح لوحدها بعد أول مرة
+var camGen = 0, starting = false, idleT = 0, skip = { code: '', t: 0 }, camWanted = false;
+try { camWanted = localStorage.getItem('cam') === '1'; } catch (e) {}
+function wantCam(v) { camWanted = v; try { localStorage.setItem('cam', v ? '1' : '0'); } catch (e) {} }
+function camLive() { return !!stream && stream.getVideoTracks().some(function (t) { return t.readyState === 'live'; }); }
+$('camBtn').onclick = function () { if (stream) { wantCam(false); stopCam(); } else startCam(); };
+function resumeCam() {
+  if (inGas) return;
+  skip.t = Date.now();
+  if (camLive()) { play(); tick(++camGen); } else if (camWanted) { stopCam(); startCam(); }
+}
+function play() { var p = $('video').play(); if (p && p.catch) p.catch(function () {}); }
 function startCam() {
+  if (starting) return;
   $('camMsg').textContent = '';
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { camFail(); return; }
-  navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }).then(function (s) {
-    if ($('v-scan').hidden || stream) { s.getTracks().forEach(function (t) { t.stop(); }); return; }
-    stream = s; $('video').srcObject = s; $('video').play();
-    $('camBtn').textContent = 'اقفل الكاميرا';
-    tick();
-  }).catch(camFail);
+  starting = true;
+  navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } } }).then(function (s) {
+    starting = false;
+    if ($('v-scan').hidden || document.hidden) { s.getTracks().forEach(function (t) { t.stop(); }); return; }
+    stream = s; $('video').srcObject = s; play();
+    $('cam').classList.add('on'); $('camBtn').textContent = 'اقفل الكاميرا'; wantCam(true);
+    var tr = s.getVideoTracks()[0], caps = {};
+    try { caps = tr.getCapabilities ? tr.getCapabilities() : {}; } catch (e) {}
+    $('torch').hidden = !caps.torch; torchOn = false; $('torch').textContent = 'فلاش';
+    tick(++camGen);
+  }).catch(function () { starting = false; camFail(); });
 }
-function camFail() { $('camMsg').textContent = 'الكاميرا مافتحتش — اسمح بيها من إعدادات المتصفح، أو استخدم «صوّر الكود» أو البحث بالاسم.'; }
+var torchOn = false;
+$('torch').onclick = function () {
+  var v = !torchOn;
+  stream.getVideoTracks()[0].applyConstraints({ advanced: [{ torch: v }] }).then(function () { torchOn = v; $('torch').textContent = v ? 'اطفي الفلاش' : 'فلاش'; }, function () { $('torch').hidden = true; });
+};
+function camFail() { wantCam(false); $('camMsg').textContent = 'الكاميرا مافتحتش — اسمح بيها من إعدادات المتصفح، أو استخدم «صوّر الكود» أو البحث بالاسم.'; }
 function stopCam() {
+  camGen++;
   if (stream) stream.getTracks().forEach(function (t) { t.stop(); });
-  stream = null; $('video').srcObject = null; $('camBtn').textContent = 'افتح الكاميرا';
+  stream = null; $('video').srcObject = null; $('camBtn').textContent = 'افتح الكاميرا'; $('cam').classList.remove('on'); $('torch').hidden = true;
+}
+document.addEventListener('visibilitychange', function () { if (document.hidden) stopCam(); else if (!$('v-scan').hidden) resumeCam(); });
+
+// ── صوت واهتزاز (الصوت بيتفعّل بعد أول لمسة)
+var actx = null;
+document.addEventListener('pointerdown', function () {
+  try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); } catch (e) {}
+});
+function signal(kind) {
+  var N = { ok: [[880, 0, 0.12], [1320, 0.13, 0.18]], already: [[520, 0, 0.16], [520, 0.24, 0.16]], bad: [[200, 0, 0.45]], scan: [[1000, 0, 0.06]] }[kind];
+  try { if (navigator.vibrate) navigator.vibrate({ ok: 80, already: [80, 80, 80], bad: 350, scan: 40 }[kind]); } catch (e) {}
+  if (!actx || !N) return;
+  try {
+    N.forEach(function (n) {
+      var o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime + n[1];
+      o.frequency.value = n[0]; o.type = kind === 'bad' ? 'square' : 'sine';
+      g.gain.setValueAtTime(0.25, t); g.gain.exponentialRampToValueAtTime(0.001, t + n[2]);
+      o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t + n[2]);
+    });
+  } catch (e) {}
 }
 var cv = document.createElement('canvas'), cx = cv.getContext('2d', { willReadFrequently: true });
 function decode(src, w, h) {
@@ -175,14 +241,16 @@ function decode(src, w, h) {
   var r = jsQR(cx.getImageData(0, 0, cv.width, cv.height).data, cv.width, cv.height);
   return r && r.data;
 }
-function tick() {
-  if (!stream) return;
+function tick(gen) {
+  if (!stream || gen !== camGen || $('v-scan').hidden) return;
   var v = $('video');
   if (v.videoWidth && !busy) {
-    var c = decode(v, v.videoWidth, v.videoHeight);
-    if (c) { if (navigator.vibrate) navigator.vibrate(80); openPerson(c, 'scan'); return; }
+    var c = decode(v, v.videoWidth, v.videoHeight), now = Date.now();
+    // نفس الكارت لسه قدام الكاميرا بعد ما خلصنا منه = مايتفتحش تاني غير لما يبعد
+    if (c && c === skip.code && now - skip.t < 1500) skip.t = now;
+    else if (c) { skip = { code: c, t: now }; signal('scan'); openPerson(c, 'scan'); return; }
   }
-  setTimeout(tick, 180);
+  setTimeout(function () { tick(gen); }, 180);
 }
 $('file').onchange = function () {
   var f = this.files[0];
@@ -198,44 +266,78 @@ $('file').onchange = function () {
 };
 
 // ── بيانات الخريج ثم التأكيد
+var lastCode = '';
 function openPerson(code, src) {
   if (busy) return;
-  busy = true; from = src; cur = null;
-  $('info').textContent = $('perr').textContent = ''; $('yes').hidden = true;
-  $('back').textContent = 'رجوع';
-  ban('wait', 'بنجيب البيانات…'); show('person');
-  call('lookup', code).then(render, function (e) { ban('bad', e.message); }).then(function () { busy = false; });
+  from = src; cur = null; lastCode = code;
+  show('person');
+  busy = true;
+  var my = ++seq;
+  if (src === 'scan') idleT = setTimeout(stopCam, 90000);
+  $('info').textContent = $('perr').textContent = '';
+  $('yes').hidden = $('undo').hidden = $('again').hidden = true;
+  $('back').textContent = 'رجوع'; $('back').disabled = false;
+  ban('wait load', 'بنجيب البيانات…');
+  call('lookup', code).then(function (r) { if (my === seq) render(r); }, function (e) {
+    if (my !== seq) return;
+    ban('bad', e.message); $('again').hidden = false; signal('bad');
+  }).then(function () { if (my === seq) busy = false; });
 }
+$('again').onclick = function () { var c = lastCode; busy = false; openPerson(c, from); };
 function ban(c, t) { $('ban').className = 'ban ' + c; $('ban').textContent = t; }
+function fmt(s, parts) { // تفريق الأرقام للقراءة بس، ولو الطول مختلف بيتعرض زي ما هو
+  var n = parts.reduce(function (a, b) { return a + b; }, 0), i = 0;
+  return /^\d+$/.test(s) && s.length === n ? parts.map(function (p) { return s.slice(i, i += p); }).join(' ') : s;
+}
 function render(r) {
   var m = {
     found: ['wait', 'راجع البيانات مع الخريج'], ok: ['ok', '✓ تم تسجيل الحضور'],
-    already: ['warn', 'اتسجّل قبل كده'], not_found: ['bad', 'الكود مش موجود في الشيت'],
-    dup_code: ['bad', 'الكود ده متكرر في الشيت — كلّم المسؤول']
+    already: ['warn', '⚠ اتسجّل قبل كده'], not_found: ['bad', '✕ الكود مش موجود في الشيت'],
+    dup_code: ['bad', '✕ الكود ده متكرر في الشيت — كلّم المسؤول'], undone: ['wait', 'التسجيل اتلغى']
   }[r.status];
-  if (r.status === 'ok' && st) st.present++;
-  ban(m[0], m[1]); $('info').textContent = '';
+  if (st && r.status === 'ok') st.present++;
+  if (st && r.status === 'undone') st.present--;
+  signal({ ok: 'ok', already: 'already', not_found: 'bad', dup_code: 'bad' }[r.status]);
+  ban(m[0], m[1]); $('info').textContent = $('perr').textContent = '';
   if (r.name) {
-    [['الاسم', r.name], ['الموبايل', r.phone], ['رقم البطاقة', r.nid], ['النشاط', r.activity], ['الفرع', r.branch],
-     ['وقت الحضور', r.time], ['سجّله', r.by]].forEach(function (p, i) {
-      if (i > 4 && !p[1]) return;
-      var d = document.createElement('div'), a = document.createElement('dt'), b = document.createElement('dd');
-      a.textContent = p[0]; b.textContent = p[1] || '—';
-      d.append(a, b); $('info').append(d);
+    $('info').append(el('div', 'nm', r.name), el('div', 'sub', [r.activity, r.branch].filter(Boolean).join(' · ')));
+    var dl = el('dl');
+    [['الموبايل', fmt(r.phone, [4, 3, 4]), 1], ['رقم البطاقة', fmt(r.nid, [7, 7]), 1], ['وقت الحضور', r.time, 1], ['سجّله', r.by]].forEach(function (p, i) {
+      if (i > 1 && !p[1]) return;
+      var d = el('div');
+      d.append(el('dt', '', p[0]), el('dd', p[2] ? 'num' : '', p[1] || '—')); dl.append(d);
     });
+    $('info').append(dl);
   }
-  cur = r.status === 'found' ? r.code : null;
-  $('yes').hidden = !cur; $('yes').disabled = false;
+  cur = r.status === 'found' || r.status === 'undone' ? r.code : null;
+  if (r.code) lastCode = r.code;
+  $('yes').hidden = !cur; $('yes').disabled = false; $('again').hidden = true;
+  $('undo').hidden = !(isAdmin && (r.status === 'ok' || r.status === 'already')); armUndo(false);
   $('back').textContent = cur ? 'رجوع من غير تسجيل' : 'التالي';
+  clearTimeout(autoT);
+  if (r.status === 'ok' && from === 'scan' && !inGas) autoT = setTimeout(function () { if (!$('v-person').hidden) show('scan'); }, 2000);
 }
-$('yes').onclick = function () {
-  if (!cur) return;
-  var b = this; b.disabled = $('back').disabled = true; $('perr').textContent = '';
-  call('checkIn', cur).then(render, function (e) {
-    $('perr').textContent = e.message + ' — لو ضغطت تاني ومكان اتسجّل هيقولك.'; b.disabled = false;
-  }).then(function () { $('back').disabled = false; });
+function commit(fn, code, btn) {
+  if (saving) return;
+  var my = seq; saving = true;
+  btn.disabled = $('back').disabled = true; $('perr').textContent = ''; clearTimeout(autoT);
+  var old = $('ban').className, txt = $('ban').textContent;
+  ban('wait load', fn === 'undo' ? 'بنلغي التسجيل…' : 'بنسجّل الحضور…');
+  call(fn, code).then(function (r) { if (my === seq) render(r); }, function (e) {
+    if (my !== seq) return;
+    $('ban').className = old; $('ban').textContent = txt; signal('bad');
+    $('perr').textContent = e.message + (fn === 'undo' ? '' : ' — مش متأكدين إنه اتسجّل. اضغط تاني: لو كان اتسجّل هيقولك.');
+  }).then(function () { saving = false; btn.disabled = $('back').disabled = false; });
+}
+$('yes').onclick = function () { if (cur) commit('checkIn', cur, this); };
+var armed = false, armT = 0;
+function armUndo(v) { clearTimeout(armT); armed = v; $('undo').textContent = v ? 'متأكد؟ اضغط تاني للإلغاء' : 'إلغاء التسجيل'; if (v) armT = setTimeout(function () { armUndo(false); }, 4000); }
+$('undo').onclick = function () {
+  clearTimeout(autoT);
+  if (!armed) { armUndo(true); return; }
+  armUndo(false); commit('undo', lastCode, this);
 };
-$('back').onclick = function () { show(from); if (from === 'scan' && !inGas) startCam(); };
+$('back').onclick = function () { show(from); };
 
 // ── البحث
 $('sf').onsubmit = function (e) {
@@ -452,7 +554,7 @@ $('dCsv').onclick = function () {
   });
 };
 
-if (inGas) { $('video').hidden = $('camBtn').hidden = true; $('camMsg').textContent = 'السكان المباشر من صفحة السكانر. هنا استخدم «صوّر الكود» أو البحث.'; }
+if (inGas) { $('cam').hidden = $('camBtn').hidden = true; $('camMsg').textContent = 'السكان المباشر من صفحة السكانر. هنا استخدم «صوّر الكود» أو البحث.'; }
 
 try { var sv = JSON.parse(sessionStorage.getItem('t')); if (sv) enter(sv[0], sv[1], sv[2]); } catch (e) {}
 </script></body></html>
