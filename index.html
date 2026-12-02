@@ -68,7 +68,7 @@ nav button{font-size:15px}
     <label class="btn alt">أو صوّر الكود<input id="file" type="file" accept="image/*" capture="environment" hidden></label>
   </div>
 </section>
-<section id="v-find" hidden><form class="card" id="sf"><label for="q">الاسم، أو ٤ أرقام من الموبايل أو البطاقة</label>
+<section id="v-find" hidden><form class="card" id="sf"><label for="q">الاسم، أو ٤ أرقام من الموبايل</label>
   <input id="q" type="search"><button class="btn">بحث</button></form><div id="hits"></div></section>
 <section id="v-cards" hidden><div class="noprint">
   <button class="btn" id="gen">توليد / تحديث القائمة</button><p class="mut" id="cmsg" role="status"></p>
@@ -336,7 +336,7 @@ function openPerson(code, src, ref) {
   call(ref ? 'lookupRef' : 'lookup', ref || code).then(function (r) { served = true; if (my === seq) render(r); }, function (e) { // رد قديم بعد التسجيل = بنتجاهله
     served = true;
     if (my !== seq) return;
-    if (cur) { $('perr').textContent = e.message + ' — الموبايل والبطاقة مش ظاهرين، بس تقدر تسجّل.'; return; }
+    if (cur) { $('perr').textContent = e.message + ' — الموبايل مش ظاهر، بس تقدر تسجّل.'; return; }
     ban('bad', e.message); $('again').hidden = false; signal('bad');
   }).then(function () { if (my === seq) busy = false; });
 }
@@ -346,12 +346,12 @@ function fmt(s, parts) { // تفريق الأرقام للقراءة بس، ول
   var n = parts.reduce(function (a, b) { return a + b; }, 0), i = 0;
   return /^\d+$/.test(s) && s.length === n ? parts.map(function (p) { return s.slice(i, i += p); }).join(' ') : s;
 }
-function details(r) { // r من السيرفر (فيه موبايل وبطاقة) أو من القايمة (الاسم والنشاط والفرع بس)
+function details(r) { // r من السيرفر (فيه الموبايل) أو من القايمة (الاسم والنشاط والفرع بس)
   $('info').textContent = '';
   $('info').append(el('div', 'nm', r.name), el('div', 'sub', [r.activity, r.branch].filter(Boolean).join(' · ')));
   var dl = el('dl'), soon = r.phone === undefined;
-  [['الموبايل', soon ? '…' : fmt(r.phone, [4, 3, 4]), 1], ['رقم البطاقة', soon ? '…' : fmt(r.nid, [7, 7]), 1], ['وقت الحضور', r.time, 1], ['سجّله', r.by]].forEach(function (p, i) {
-    if (i > 1 && !p[1]) return;
+  [['الموبايل', soon ? '…' : fmt(/^1[0125]\d{8}$/.test(r.phone) ? '0' + r.phone : r.phone, [4, 3, 4]), 1], ['وقت الحضور', r.time, 1], ['سجّله', r.by]].forEach(function (p, i) {
+    if (i > 0 && !p[1]) return;
     var d = el('div');
     d.append(el('dt', '', p[0]), el('dd', p[2] ? 'num' : '', p[1] || '—')); dl.append(d);
   });
@@ -567,7 +567,7 @@ function drawReport(r) {
   box.append(ts);
   if (r.unlisted.length) {
     box.append(el('div', 'note', '⚠ قيم مش في «القوائم»: ' + r.unlisted.slice(0, 6).map(function (u) { return u.col + ' «' + u.v + '» (' + u.n + ')'; }).join('، ') +
-      (r.unlisted.length > 6 ? ' و' + (r.unlisted.length - 6) + ' غيرهم' : '') + '. من الشيت: حفلة التخرج ← توحيد أسماء الأنشطة والفروع.'));
+      (r.unlisted.length > 6 ? ' و' + (r.unlisted.length - 6) + ' غيرهم' : '') + '. من الشيت: حفلة التخرج ← توحيد الأنشطة والفروع والموبايلات.'));
   }
   box.append(meters('الحضور بالنشاط (' + r.total + ' خريج)', r.act), meters('الحضور بالفرع', r.branch), timeline(r), meters('سجّلهم مين', r.staff, r.present));
   $('rep').textContent = ''; $('rep').append(box);
