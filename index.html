@@ -3,6 +3,7 @@
 <style>
 :root{--g:#38761d;--n:#374151;--bg:#f4f6f4;--line:#d9dfd9;--mut:#5f6b66;--red:#b42318;--amb:#7a5200}
 *{box-sizing:border-box}[hidden]{display:none!important}
+.vh{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none}
 body{margin:0;background:var(--bg);color:#1c2420;font:16px/1.6 -apple-system,"Segoe UI","Noto Sans Arabic",Tahoma,Arial,sans-serif}
 header{background:var(--n);color:#fff;padding:12px 16px;display:flex;align-items:center;gap:12px}
 header b{flex:1;font-size:17px}header small{opacity:.85;display:block;font-weight:400}
@@ -65,7 +66,7 @@ nav button{font-size:15px}
   <div class="card"><div class="cam" id="cam"><video id="video" playsinline muted></video><div class="fr"></div><button type="button" id="torch" hidden>فلاش</button></div>
     <p id="camMsg" class="mut" role="status"></p>
     <button class="btn" id="camBtn">افتح الكاميرا</button>
-    <label class="btn alt">أو صوّر الكود<input id="file" type="file" accept="image/*" capture="environment" hidden></label>
+    <label class="btn alt" id="fileBtn">أو صوّر الكود<input id="file" class="vh" type="file" accept="image/*" capture="environment"></label>
   </div>
 </section>
 <section id="v-find" hidden><form class="card" id="sf"><label for="q">الاسم، أو ٤ أرقام من الموبايل</label>
@@ -188,9 +189,10 @@ var camGen = 0, starting = false, idleT = 0, skip = { code: '', t: 0 }, camWante
 try { camWanted = localStorage.getItem('cam') === '1'; } catch (e) {}
 function wantCam(v) { camWanted = v; try { localStorage.setItem('cam', v ? '1' : '0'); } catch (e) {} }
 function camLive() { return !!stream && stream.getVideoTracks().some(function (t) { return t.readyState === 'live'; }); }
-$('camBtn').onclick = function () { if (stream) { wantCam(false); stopCam(); } else startCam(); };
+$('camBtn').onclick = function () { noAuto = false; if (stream) { wantCam(false); stopCam(); } else startCam(); };
 function resumeCam() {
   if (inGas) return;
+  if (noAuto) return; // بعد إعادة تحميل وقت التصوير: الكاميرا مابتفتحش لوحدها لحد ما المنظم يضغط، عشان الرسالة تفضل ظاهرة
   skip.t = Date.now();
   if (camLive()) { play(); tick(++camGen); } else if (camWanted) { stopCam(); startCam(); }
 }
@@ -232,7 +234,7 @@ function stopCam() {
   if (stream) stream.getTracks().forEach(function (t) { t.stop(); });
   stream = null; $('video').srcObject = null; $('camBtn').textContent = 'افتح الكاميرا'; $('cam').classList.remove('on'); $('torch').hidden = true;
 }
-document.addEventListener('visibilitychange', function () { if (document.hidden) stopCam(); else if (!$('v-scan').hidden) resumeCam(); });
+document.addEventListener('visibilitychange', function () { if (document.hidden) stopCam(); else if (!$('v-scan').hidden && !picking) resumeCam(); });
 
 // ── صوت واهتزاز (الصوت بيتفعّل بعد أول لمسة)
 var actx = null;
@@ -271,18 +273,60 @@ function tick(gen) {
   }
   setTimeout(function () { tick(gen); }, 180);
 }
+// ── «صوّر الكود»: الكاميرا الحية بتتقفل الأول، عشان الآيفون مايعيدش تحميل الصفحة وهو بيصوّر
+var picking = false, pickT = 0, noAuto = false;
+function mark2(v) { try { if (v) sessionStorage.setItem('pick', String(Date.now())); else sessionStorage.removeItem('pick'); } catch (e) {} }
+$('fileBtn').addEventListener('click', function () {
+  noAuto = false;
+  picking = true; mark2(true); stopCam(); $('camMsg').textContent = '';
+  clearTimeout(pickT);
+  pickT = setTimeout(function () { // لو رجع من غير صورة
+    if (picking && !$('v-scan').hidden && !document.hidden) { picking = false; mark2(false); resumeCam(); }
+  }, 60000);
+});
+window.addEventListener('focus', function () {
+  setTimeout(function () { if (picking && !($('file').files || []).length) { picking = false; mark2(false); if (!$('v-scan').hidden) resumeCam(); } }, 1500);
+});
+function decodeImage(im) { // بنجرّب كذا مقاس، وبعدين نص الصورة بس — صور الموبايل كبيرة والكارت ممكن يكون صغير فيها
+  var w = im.naturalWidth || im.width, h = im.naturalHeight || im.height, sizes = [1000, 1800, 2600];
+  for (var i = 0; i < sizes.length; i++) {
+    var k = Math.min(1, sizes[i] / Math.max(w, h));
+    cv.width = Math.round(w * k); cv.height = Math.round(h * k);
+    cx.drawImage(im, 0, 0, cv.width, cv.height);
+    var r = jsQR(cx.getImageData(0, 0, cv.width, cv.height).data, cv.width, cv.height);
+    if (r && r.data) return r.data;
+    if (k === 1) break;
+  }
+  var cw = Math.round(w * 0.6), ch = Math.round(h * 0.6), s = Math.min(1, 1600 / Math.max(cw, ch));
+  cv.width = Math.round(cw * s); cv.height = Math.round(ch * s);
+  cx.drawImage(im, (w - cw) / 2, (h - ch) / 2, cw, ch, 0, 0, cv.width, cv.height);
+  var r2 = jsQR(cx.getImageData(0, 0, cv.width, cv.height).data, cv.width, cv.height);
+  return r2 && r2.data;
+}
 $('file').onchange = function () {
-  var f = this.files[0];
-  if (!f) return;
+  var f = this.files && this.files[0];
+  picking = false; mark2(false); clearTimeout(pickT);
+  if (!f) { if (!$('v-scan').hidden) resumeCam(); return; }
+  $('camMsg').textContent = 'بنقرا الصورة…';
   var im = new Image(), url = URL.createObjectURL(f);
+  function done(msg) { URL.revokeObjectURL(url); $('file').value = ''; if (msg) { $('camMsg').textContent = msg; signal('bad'); } }
   im.onload = function () {
-    var c = decode(im, im.naturalWidth, im.naturalHeight);
-    URL.revokeObjectURL(url); $('file').value = '';
-    if (c) openPerson(c, 'scan'); else $('camMsg').textContent = 'مقدرتش أقرا كود في الصورة — قرّب وجرّب تاني.';
+    setTimeout(function () { // نسيب الرسالة تظهر الأول
+      var c = null;
+      try { c = decodeImage(im); } catch (e) { done('الصورة كبيرة على الموبايل — جرّب تاني أو استخدم الكاميرا'); return; }
+      done(c ? '' : 'مقدرتش أقرا كود في الصورة — قرّب من الكارت ووضّحه وجرّب تاني.');
+      if (c) { $('camMsg').textContent = ''; signal('scan'); openPerson(c, 'scan'); }
+    }, 30);
   };
-  im.onerror = function () { $('file').value = ''; $('camMsg').textContent = 'الصورة مافتحتش.'; };
+  im.onerror = function () { done('الصورة مافتحتش — جرّب تاني.'); };
   im.src = url;
 };
+// لو الآيفون عاد تحميل الصفحة وهو بيصوّر، نقول ده بدل ما مايحصلش حاجة
+try {
+  var pk = Number(sessionStorage.getItem('pick') || 0);
+  if (pk && Date.now() - pk < 180000) { noAuto = true; setTimeout(function () { $('camMsg').textContent = 'الموبايل عاد تحميل الصفحة وإنت بتصوّر — صوّر تاني، أو استخدم «افتح الكاميرا».'; }, 0); }
+  sessionStorage.removeItem('pick');
+} catch (e) {}
 
 // ── بيانات الخريج ثم التأكيد
 // ── القايمة الخفيفة: في الذاكرة بس، وبتتمسح مع الخروج. السيرفر هو صاحب القرار دايمًا.
