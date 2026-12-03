@@ -218,7 +218,7 @@ $('torch').onclick = function () {
   var v = !torchOn;
   stream.getVideoTracks()[0].applyConstraints({ advanced: [{ torch: v }] }).then(function () { torchOn = v; $('torch').textContent = v ? 'اطفي الفلاش' : 'فلاش'; }, function () { $('torch').hidden = true; });
 };
-function camFail() { wantCam(false); $('camMsg').textContent = 'الكاميرا مافتحتش — اسمح بيها من إعدادات المتصفح، أو استخدم «صوّر الكود» أو البحث بالاسم.'; }
+function camFail() { wantCam(false); $('camMsg').textContent = 'الكاميرا مافتحتش — اسمح بيها من إعدادات المتصفح، أو استخدم البحث بالاسم.'; }
 var lockOn = null;
 function wake(v) { // الشاشة ماتطفيش طول ما الكاميرا مفتوحة (لو المتصفح بيدعمها)
   try {
@@ -687,6 +687,7 @@ $('dCsv').onclick = function () {
   });
 };
 
+if (!inGas) $('fileBtn').hidden = true; // «صوّر الكود» مش شغال على الآيفون، والسكان المباشر بيغني عنه
 if (inGas) { $('cam').hidden = $('camBtn').hidden = true; $('camMsg').textContent = 'السكان المباشر من صفحة السكانر. هنا استخدم «صوّر الكود» أو البحث.'; }
 
 try { var sv = JSON.parse(sessionStorage.getItem('t')); if (sv) enter(sv[0], sv[1], sv[2]); } catch (e) {}
