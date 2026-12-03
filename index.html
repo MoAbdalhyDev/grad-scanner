@@ -144,11 +144,12 @@ function show(v) {
   VIEWS.forEach(function (x) { $('v-' + x).hidden = x !== v; });
   [].forEach.call($('nav').children, function (b) { b.classList.toggle('on', b.dataset.v === v); });
   if (v === 'scan') { stats(); resumeCam(); }
+  if (v === 'find') refreshHits();
   if (v === 'rep') report(); else clearTimeout(repT);
 }
 function reset(msg) {
   token = ''; isAdmin = false; cur = null; busy = saving = false; st = null; stAt = 0; skip = { code: '', t: 0 };
-  roster = []; byHash = {}; clearTimeout(rosT); $('net').hidden = true; $('chk').textContent = '';
+  roster = []; byHash = {}; served = []; hitMode = ''; clearTimeout(rosT); $('net').hidden = true; $('chk').textContent = '';
   try { sessionStorage.removeItem('t'); } catch (e) {}
   $('nav').hidden = $('out').hidden = true;
   $('who').textContent = $('info').textContent = $('hits').textContent = $('grid').textContent = $('cmsg').textContent = $('list').textContent = $('dmsg').textContent = '';
@@ -354,7 +355,11 @@ function guess(code) { // الخريج المتوقع من الكود، أو nul
 }
 function mark(r) { // نحدّث القايمة المحلية بعد رد السيرفر
   if (!r.code || (r.status !== 'ok' && r.status !== 'already' && r.status !== 'undone' && r.status !== 'found')) return;
-  guess(r.code).then(function (p) { if (p && p.name === r.name) p.present = r.status === 'ok' || r.status === 'already'; });
+  var here = r.status === 'ok' || r.status === 'already';
+  roster.forEach(function (p) { if (lastRef && p.ref === lastRef && p.name === r.name) p.present = here; });
+  served.forEach(function (p) { if (p.code === r.code) p.present = here; });
+  guess(r.code).then(function (p) { if (p && p.name === r.name) p.present = here; refreshHits(); });
+  refreshHits();
 }
 var lastCode = '', lastRef = '', seenName = '';
 function openPerson(code, src, ref) {
@@ -454,9 +459,22 @@ function hitBtn(p, go) {
   b.onclick = go;
   return b;
 }
+// نتايج البحث بتترسم تاني بعد أي تسجيل أو إلغاء، عشان علامة ✓ تبان من غير Refresh
+var served = [], hitMode = '';
+function refreshHits() {
+  if ($('v-find').hidden) return;
+  if (hitMode === 'local') $('q').oninput.call($('q'));
+  else if (hitMode === 'server') drawServed();
+}
+function drawServed() {
+  $('hits').textContent = served.length ? '' : 'مفيش نتايج';
+  served.forEach(function (p) { $('hits').append(hitBtn(p, function () { openPerson(p.code, 'find'); })); });
+}
 $('q').oninput = function () {
+  hitMode = '';
   var q = norm(this.value);
   if (!roster.length || /[\d\u0660-\u0669]{4}/.test(q) || q.length < 2) { $('hits').textContent = ''; return; }
+  hitMode = 'local';
   var ws = q.split(' '), l = roster.filter(function (p) { return ws.every(function (w) { return p.k.indexOf(w) >= 0; }); });
   $('hits').textContent = l.length ? '' : 'مفيش نتايج بالاسم ده — اضغط بحث للتأكد من الشيت';
   l.slice(0, 20).forEach(function (p) { $('hits').append(hitBtn(p, function () { openPerson('', 'find', p.ref); })); });
@@ -464,12 +482,8 @@ $('q').oninput = function () {
 };
 $('sf').onsubmit = function (e) {
   e.preventDefault(); $('hits').textContent = 'بندوّر…';
-  call('search', $('q').value).then(function (l) {
-    $('hits').textContent = l.length ? '' : 'مفيش نتايج';
-    l.forEach(function (p) {
-      $('hits').append(hitBtn(p, function () { openPerson(p.code, 'find'); }));
-    });
-  }, function (x) { $('hits').textContent = x.message; });
+  hitMode = ''; served = [];
+  call('search', $('q').value).then(function (l) { served = l; hitMode = 'server'; drawServed(); }, function (x) { $('hits').textContent = x.message; });
 };
 
 // ── الكروت (للمسؤولين) — الصور بتترسم على جهازك، مفيش بيانات بتروح لخدمة خارجية
