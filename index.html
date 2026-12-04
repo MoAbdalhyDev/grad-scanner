@@ -537,7 +537,9 @@ function draw() {
     img.onclick = function () {
       cardBlob(p).then(function (b) {
         var f = new File([b], fileName(p), { type: 'image/png' });
-        if (navigator.canShare && navigator.canShare({ files: [f] })) return navigator.share({ files: [f] }).catch(function (e) { if (e.name !== 'AbortError') save(b, f.name); });
+        // المشاركة على الموبايل بس (الآيفون مابينزّلش صور كويس)، واللابتوب بينزّل على طول
+        var phone = window.matchMedia && matchMedia('(pointer: coarse)').matches;
+        if (phone && navigator.canShare && navigator.canShare({ files: [f] })) return navigator.share({ files: [f] }).catch(function (e) { if (e.name !== 'AbortError') save(b, f.name); });
         save(b, f.name);
       });
     };
